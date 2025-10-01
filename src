@@ -1,0 +1,294 @@
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  Alert,
+  StyleSheet,
+  Keyboard,
+} from "react-native";
+
+
+const getCategoria = (imc) => {
+  if (imc < 18.5) return "Abaixo do peso";
+  if (imc < 25) return "Peso normal";
+  if (imc < 30) return "Sobrepeso";
+  return "Obesidade";
+};
+
+const formatNumberInput = (str) => {
+  if (!str) return "";
+  const normalized = str.replace(",", ".").replace(/[^0-9.]/g, "");
+  return normalized;
+};
+
+const parseAltura = (valor) => {
+  if (!valor) return NaN;
+  const n = Number(formatNumberInput(valor));
+  if (isNaN(n)) return NaN;
+  if (n > 3) return n / 100;
+  return n; 
+};
+
+export default function IMCCalculator() {
+  const [peso, setPeso] = useState("");
+  const [altura, setAltura] = useState("");
+  const [resultado, setResultado] = useState(null);
+  const [historico, setHistorico] = useState([]);
+
+  const calcularIMC = () => {
+    Keyboard.dismiss();
+    const pesoNum = Number(formatNumberInput(peso));
+    const alturaNum = parseAltura(altura);
+
+    if (!pesoNum || pesoNum <= 0) {
+      Alert.alert("Peso inválido", "Informe um peso válido em kg.");
+      return;
+    }
+    if (!alturaNum || alturaNum <= 0) {
+      Alert.alert("Altura inválida", "Informe uma altura válida (m ou cm).");
+      return;
+    }
+
+    const imc = pesoNum / (alturaNum * alturaNum);
+    const imcArredondado = Math.round(imc * 100) / 100;
+    const categoria = getCategoria(imcArredondado);
+    const novoResultado = {
+      imc: imcArredondado,
+      categoria,
+    };
+    setResultado(novoResultado);
+
+    const item = {
+      id: Date.now().toString(),
+      peso: pesoNum,
+      altura: alturaNum,
+      imc: imcArredondado,
+      categoria,
+      data: new Date().toLocaleString(),
+    };
+    setHistorico((prev) => [item, ...prev]);
+  };
+
+  const limparCampos = () => {
+    setPeso("");
+    setAltura("");
+    setResultado(null);
+  };
+
+  const limparHistorico = () => {
+    Alert.alert(
+      "Limpar histórico",
+      "Deseja apagar todo o histórico de cálculos?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Apagar",
+          style: "destructive",
+          onPress: () => setHistorico([]),
+        },
+      ]
+    );
+  };
+
+  const renderHistoricoItem = ({ item }) => (
+    <View style={styles.histItem}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.histText}>
+          IMC: {item.imc} — {item.categoria}
+        </Text>
+        <Text style={styles.histSub}>
+          Peso: {item.peso} kg • Altura: {item.altura} m
+        </Text>
+      </View>
+      <Text style={styles.histDate}>{item.data}</Text>
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Calculadora de IMC</Text>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>Peso (kg)</Text>
+        <TextInput
+          value={peso}
+          onChangeText={setPeso}
+          placeholder="Ex: 70.5"
+          keyboardType="numeric"
+          style={styles.input}
+          returnKeyType="done"
+        />
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>Altura (m ou cm)</Text>
+        <TextInput
+          value={altura}
+          onChangeText={setAltura}
+          placeholder="Ex: 1.75 ou 175"
+          keyboardType="numeric"
+          style={styles.input}
+          returnKeyType="done"
+        />
+      </View>
+
+      <View style={styles.buttonsRow}>
+        <TouchableOpacity style={[styles.button, styles.calcButton]} onPress={calcularIMC}>
+          <Text style={styles.buttonText}>Calcular</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={[styles.button, styles.clearButton]} onPress={limparCampos}>
+          <Text style={styles.buttonText}>Limpar</Text>
+        </TouchableOpacity>
+      </View>
+
+      {resultado && (
+        <View style={styles.resultBox}>
+          <Text style={styles.resultLabel}>Resultado</Text>
+          <Text style={styles.resultIMC}>{resultado.imc}</Text>
+          <Text style={styles.resultCat}>{resultado.categoria}</Text>
+        </View>
+      )}
+
+      <View style={styles.histHeader}>
+        <Text style={styles.histTitle}>Histórico</Text>
+        <TouchableOpacity onPress={limparHistorico}>
+          <Text style={styles.histClear}>Limpar</Text>
+        </TouchableOpacity>
+      </View>
+
+      <FlatList
+        data={historico}
+        keyExtractor={(i) => i.id}
+        renderItem={renderHistoricoItem}
+        style={styles.histList}
+        ListEmptyComponent={<Text style={styles.empty}>Nenhum cálculo ainda.</Text>}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 18,
+    flex: 1,
+    backgroundColor: "#F6F6F6",
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "700",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  inputGroup: {
+    marginVertical: 8,
+  },
+  label: {
+    fontSize: 14,
+    marginBottom: 6,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: "#DDD",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    backgroundColor: "#FFF",
+  },
+  buttonsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 12,
+    marginBottom: 10,
+  },
+  button: {
+    flex: 1,
+    marginHorizontal: 6,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  calcButton: {
+    backgroundColor: "#2E86DE",
+  },
+  clearButton: {
+    backgroundColor: "#95A5A6",
+  },
+  buttonText: {
+    color: "#FFF",
+    fontWeight: "600",
+    fontSize: 16,
+  },
+  resultBox: {
+    marginTop: 14,
+    padding: 14,
+    backgroundColor: "#FFF",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#EEE",
+    alignItems: "center",
+  },
+  resultLabel: {
+    fontSize: 13,
+    color: "#666",
+  },
+  resultIMC: {
+    fontSize: 36,
+    fontWeight: "800",
+    marginTop: 6,
+  },
+  resultCat: {
+    marginTop: 6,
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#333",
+  },
+  histHeader: {
+    marginTop: 18,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  histTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  histClear: {
+    color: "#C0392B",
+    fontWeight: "600",
+  },
+  histList: {
+    marginTop: 8,
+  },
+  histItem: {
+    backgroundColor: "#FFF",
+    borderRadius: 8,
+    padding: 10,
+    marginVertical: 6,
+    borderWidth: 1,
+    borderColor: "#EEE",
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  histText: {
+    fontWeight: "600",
+  },
+  histSub: {
+    color: "#555",
+    fontSize: 12,
+    marginTop: 4,
+  },
+  histDate: {
+    fontSize: 10,
+    color: "#888",
+    marginLeft: 8,
+  },
+  empty: {
+    textAlign: "center",
+    color: "#777",
+    marginTop: 12,
+  },
+});
